@@ -1,4 +1,5 @@
 import os
+import csv
 import json
 import time
 import logging
@@ -7,7 +8,13 @@ from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 from openai import OpenAI
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
 load_dotenv()
+
+os.makedirs("salidas", exist_ok=True)
 
 logging.basicConfig(
     filename="auditoria.log",
@@ -34,6 +41,38 @@ def conectar_bd():
     )
 
 
+def _consultar_bd(consulta: str) -> tuple[bool, list | str]:
+    consulta_limpia = consulta.strip().upper()
+    palabras_prohibidas = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "GRANT", "REVOKE"]
+
+    if not consulta_limpia.startswith("SELECT"):
+        logging.warning(f"Bloqueo de seguridad (no SELECT): {consulta}")
+        return False, "Error de seguridad: Solo se permiten consultas SELECT."
+
+    for palabra in palabras_prohibidas:
+        if f" {palabra} " in f" {consulta_limpia} ":
+            logging.warning(f"Bloqueo de seguridad (palabra '{palabra}'): {consulta}")
+            return False, f"Error de seguridad: La palabra clave '{palabra}' está prohibida."
+
+    try:
+        logging.info(f"Ejecutando SQL: {consulta}")
+        conn = conectar_bd()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        cursor.execute(consulta)
+        resultados = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        if not resultados:
+            return False, "La consulta no devolvió ningún registro."
+
+        return True, [dict(fila) for fila in resultados]
+
+    except Exception as e:
+        logging.error(f"Error SQL: {str(e)} | Consulta: {consulta}")
+        return False, f"Error al ejecutar SQL: {str(e)}. Revisa los nombres de tablas/columnas y corrige la consulta."
+
+
 def obtener_esquema() -> str:
     try:
         conn = conectar_bd()
@@ -56,10 +95,7 @@ def obtener_esquema() -> str:
         for tabla, columna, tipo in filas:
             esquema.setdefault(tabla, []).append(f"{columna} ({tipo})")
 
-        resultado = []
-        for tabla, columnas in esquema.items():
-            resultado.append(f"Tabla '{tabla}': {', '.join(columnas)}")
-        return "\n".join(resultado)
+        return "\n".join(f"Tabla '{t}': {', '.join(c)}" for t, c in esquema.items())
 
     except Exception as e:
         logging.error(f"Error en obtener_esquema: {str(e)}")
@@ -67,35 +103,79 @@ def obtener_esquema() -> str:
 
 
 def ejecutar_sql(consulta: str) -> str:
-    consulta_limpia = consulta.strip().upper()
-    palabras_prohibidas = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "GRANT", "REVOKE"]
+    exito, datos = _consultar_bd(consulta)
+    if not exito:
+        return datos
+    return json.dumps(datos, default=str, ensure_ascii=False)
 
-    if not consulta_limpia.startswith("SELECT"):
-        logging.warning(f"Bloqueo de seguridad (no SELECT): {consulta}")
-        return "Error de seguridad: Solo se permiten consultas SELECT."
 
-    for palabra in palabras_prohibidas:
-        if f" {palabra} " in f" {consulta_limpia} ":
-            logging.warning(f"Bloqueo de seguridad (palabra '{palabra}'): {consulta}")
-            return f"Error de seguridad: La palabra clave '{palabra}' está prohibida."
+def exportar_csv(consulta: str, nombre_archivo: str) -> str:
+    exito, datos = _consultar_bd(consulta)
+    if not exito:
+        return datos
+
+    nombre_limpio = os.path.basename(nombre_archivo).replace(".csv", "")
+    ruta_salida = os.path.join("salidas", f"{nombre_limpio}.csv")
 
     try:
-        logging.info(f"Ejecutando SQL: {consulta}")
-        conn = conectar_bd()
-        cursor = conn.cursor(cursor_factory=RealDictCursor)
-        cursor.execute(consulta)
-        resultados = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        columnas = list(datos[0].keys())
+        with open(ruta_salida, mode="w", newline="", encoding="utf-8-sig") as archivo:
+            escritor = csv.DictWriter(archivo, fieldnames=columnas)
+            escritor.writeheader()
+            escritor.writerows(datos)
 
-        if not resultados:
-            return "La consulta no devolvió ningún registro."
-
-        return json.dumps(resultados, default=str, ensure_ascii=False)
+        logging.info(f"CSV exportado correctamente: {ruta_salida} ({len(datos)} filas)")
+        return f"Archivo CSV generado exitosamente en '{ruta_salida}' con {len(datos)} registros."
 
     except Exception as e:
-        logging.error(f"Error SQL: {str(e)} | Consulta: {consulta}")
-        return f"Error al ejecutar SQL: {str(e)}. Revisa los nombres de tablas/columnas y corrige la consulta."
+        logging.error(f"Error al escribir CSV: {str(e)}")
+        return f"Error al guardar el archivo CSV: {str(e)}"
+
+
+def generar_grafico(
+    consulta: str,
+    tipo_grafico: str,
+    columna_x: str,
+    columna_y: str,
+    titulo: str,
+    nombre_archivo: str
+) -> str:
+    exito, datos = _consultar_bd(consulta)
+    if not exito:
+        return datos
+
+    if columna_x not in datos[0] or columna_y not in datos[0]:
+        return f"Error: Las columnas '{columna_x}' o '{columna_y}' no existen en el resultado. Columnas disponibles: {list(datos[0].keys())}"
+
+    nombre_limpio = os.path.basename(nombre_archivo).replace(".png", "")
+    ruta_salida = os.path.join("salidas", f"{nombre_limpio}.png")
+
+    try:
+        valores_x = [str(fila[columna_x]) for fila in datos]
+        valores_y = [float(fila[columna_y]) for fila in datos]
+
+        plt.figure(figsize=(10, 5))
+        if tipo_grafico.lower() == "line":
+            plt.plot(valores_x, valores_y, marker="o", linewidth=2, color="#2563eb")
+        else:
+            plt.bar(valores_x, valores_y, color="#2563eb")
+
+        plt.title(titulo, fontsize=13, fontweight="bold")
+        plt.xlabel(columna_x)
+        plt.ylabel(columna_y)
+        plt.xticks(rotation=25, ha="right")
+        plt.grid(axis="y", linestyle="--", alpha=0.5)
+        plt.tight_layout()
+        plt.savefig(ruta_salida, dpi=150)
+        plt.close()
+
+        logging.info(f"Gráfico generado correctamente: {ruta_salida}")
+        return f"Gráfico guardado exitosamente en '{ruta_salida}'."
+
+    except Exception as e:
+        plt.close()
+        logging.error(f"Error al generar gráfico: {str(e)}")
+        return f"Error al generar el gráfico: {str(e)}"
 
 
 tools = [
@@ -103,28 +183,55 @@ tools = [
         "type": "function",
         "function": {
             "name": "obtener_esquema",
-            "description": "Obtiene la lista de tablas y columnas disponibles en la base de datos PostgreSQL. Úsala siempre primero antes de escribir una consulta SQL.",
-            "parameters": {
-                "type": "object",
-                "properties": {},
-                "required": []
-            }
+            "description": "Obtiene la lista de tablas y columnas disponibles en PostgreSQL. Úsala siempre primero si aún no conoces el esquema.",
+            "parameters": {"type": "object", "properties": {}, "required": []}
         }
     },
     {
         "type": "function",
         "function": {
             "name": "ejecutar_sql",
-            "description": "Ejecuta una consulta SQL de solo lectura (SELECT) en PostgreSQL y devuelve los resultados en JSON.",
+            "description": "Ejecuta una consulta SQL SELECT y devuelve los resultados en JSON para analizarlos en texto.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "consulta": {
-                        "type": "string",
-                        "description": "La sentencia SQL SELECT válida para PostgreSQL."
-                    }
+                    "consulta": {"type": "string", "description": "Sentencia SQL SELECT válida para PostgreSQL."}
                 },
                 "required": ["consulta"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "exportar_csv",
+            "description": "Ejecuta una consulta SQL SELECT y guarda los resultados en un archivo CSV descargable.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "consulta": {"type": "string", "description": "Sentencia SQL SELECT válida para PostgreSQL."},
+                    "nombre_archivo": {"type": "string", "description": "Nombre del archivo sin ruta (ej. 'ventas_categoria.csv')."}
+                },
+                "required": ["consulta", "nombre_archivo"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "generar_grafico",
+            "description": "Ejecuta una consulta SQL SELECT y genera una imagen PNG con un gráfico de barras ('bar') o líneas ('line').",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "consulta": {"type": "string", "description": "Sentencia SQL SELECT válida que devuelva al menos una columna de etiquetas y una numérica."},
+                    "tipo_grafico": {"type": "string", "enum": ["bar", "line"], "description": "Tipo de gráfico: 'bar' para barras o 'line' para líneas."},
+                    "columna_x": {"type": "string", "description": "Nombre exacto de la columna del SQL para el eje X (etiquetas)."},
+                    "columna_y": {"type": "string", "description": "Nombre exacto de la columna numérica del SQL para el eje Y (valores)."},
+                    "titulo": {"type": "string", "description": "Título descriptivo para el gráfico."},
+                    "nombre_archivo": {"type": "string", "description": "Nombre del archivo PNG sin ruta (ej. 'ingresos_categoria.png')."}
+                },
+                "required": ["consulta", "tipo_grafico", "columna_x", "columna_y", "titulo", "nombre_archivo"]
             }
         }
     }
@@ -132,7 +239,9 @@ tools = [
 
 herramientas_disponibles = {
     "obtener_esquema": obtener_esquema,
-    "ejecutar_sql": ejecutar_sql
+    "ejecutar_sql": ejecutar_sql,
+    "exportar_csv": exportar_csv,
+    "generar_grafico": generar_grafico
 }
 
 
@@ -141,12 +250,11 @@ def iniciar_historial() -> list:
         {
             "role": "system",
             "content": (
-                "Eres un analista de datos experto en PostgreSQL. "
-                "Tu objetivo es responder preguntas sobre la base de datos usando tus herramientas. "
-                "Regla estricta: Nunca asumas los nombres de las tablas o columnas; "
-                "si aún no conoces el esquema en esta conversación, llama primero a 'obtener_esquema', "
-                "luego construye y ejecuta la consulta con 'ejecutar_sql', "
-                "y finalmente responde al usuario de forma clara y directa."
+                "Eres un analista de datos experto en PostgreSQL con capacidad para consultar datos, "
+                "exportar reportes CSV y generar gráficos PNG. "
+                "Regla estricta: Nunca asumas nombres de tablas o columnas; "
+                "si aún no conoces el esquema en esta conversación, llama primero a 'obtener_esquema'. "
+                "Usa las herramientas adecuadas según lo que pida el usuario y responde de forma clara y directa."
             )
         }
     ]
@@ -222,7 +330,7 @@ def ejecutar_agente(pregunta_usuario: str, mensajes: list, max_pasos: int = 6) -
     duracion = round(time.time() - inicio, 2)
     logging.warning(f"Límite de {max_pasos} pasos alcanzado para: {pregunta_usuario}")
     return {
-        "respuesta": f"No pude completar el análisis dentro del límite de {max_pasos} pasos operativos. Intenta reformular la consulta.",
+        "respuesta": f"No pude completar el análisis dentro del límite de {max_pasos} pasos operativos.",
         "pasos": traza_pasos,
         "tiempo_segundos": duracion
     }
@@ -230,7 +338,7 @@ def ejecutar_agente(pregunta_usuario: str, mensajes: list, max_pasos: int = 6) -
 
 if __name__ == "__main__":
     historial = iniciar_historial()
-    print("Agente SQL Blindado listo. Comandos: 'limpiar' | 'salir'\n")
+    print("Agente Multi-Herramienta listo. Comandos: 'limpiar' | 'salir'\n")
 
     while True:
         pregunta = input("Tú: ")
