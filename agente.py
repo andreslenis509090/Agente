@@ -1,11 +1,20 @@
 import os
 import json
+import time
+import logging
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv()
+
+logging.basicConfig(
+    filename="auditoria.log",
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+    encoding="utf-8"
+)
 
 client = OpenAI(
     api_key=os.getenv("OPENROUTER_API_KEY"),
@@ -53,6 +62,7 @@ def obtener_esquema() -> str:
         return "\n".join(resultado)
 
     except Exception as e:
+        logging.error(f"Error en obtener_esquema: {str(e)}")
         return f"Error al obtener esquema: {str(e)}"
 
 
@@ -61,13 +71,16 @@ def ejecutar_sql(consulta: str) -> str:
     palabras_prohibidas = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "GRANT", "REVOKE"]
 
     if not consulta_limpia.startswith("SELECT"):
-        return "Solo se permiten consultas SELECT."
+        logging.warning(f"Bloqueo de seguridad (no SELECT): {consulta}")
+        return "Error de seguridad: Solo se permiten consultas SELECT."
 
     for palabra in palabras_prohibidas:
         if f" {palabra} " in f" {consulta_limpia} ":
-            return f"La palabra clave '{palabra}' está prohibida."
+            logging.warning(f"Bloqueo de seguridad (palabra '{palabra}'): {consulta}")
+            return f"Error de seguridad: La palabra clave '{palabra}' está prohibida."
 
     try:
+        logging.info(f"Ejecutando SQL: {consulta}")
         conn = conectar_bd()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         cursor.execute(consulta)
@@ -81,6 +94,7 @@ def ejecutar_sql(consulta: str) -> str:
         return json.dumps(resultados, default=str, ensure_ascii=False)
 
     except Exception as e:
+        logging.error(f"Error SQL: {str(e)} | Consulta: {consulta}")
         return f"Error al ejecutar SQL: {str(e)}. Revisa los nombres de tablas/columnas y corrige la consulta."
 
 
@@ -138,14 +152,33 @@ def iniciar_historial() -> list:
     ]
 
 
-def ejecutar_agente(pregunta_usuario: str, mensajes: list):
+def podar_historial(mensajes: list, max_mensajes: int = 12) -> list:
+    if len(mensajes) <= max_mensajes + 1:
+        return mensajes
+
+    sistema = [mensajes[0]]
+    recientes = mensajes[-max_mensajes:]
+
+    while recientes and (
+        (isinstance(recientes[0], dict) and recientes[0].get("role") == "tool")
+        or (not isinstance(recientes[0], dict) and getattr(recientes[0], "tool_calls", None))
+    ):
+        recientes.pop(0)
+
+    return sistema + recientes
+
+
+def ejecutar_agente(pregunta_usuario: str, mensajes: list, max_pasos: int = 6) -> dict:
+    inicio = time.time()
+    logging.info(f"Nueva pregunta recibida: {pregunta_usuario}")
+
     mensajes.append({"role": "user", "content": pregunta_usuario})
+    mensajes[:] = podar_historial(mensajes)
 
-    print(f"\nPregunta: {pregunta_usuario}")
-    print("-" * 50)
-
+    traza_pasos = []
     paso = 1
-    while True:
+
+    while paso <= max_pasos:
         respuesta = client.chat.completions.create(
             model=MODELO,
             messages=mensajes,
@@ -156,20 +189,28 @@ def ejecutar_agente(pregunta_usuario: str, mensajes: list):
         mensajes.append(mensaje_ia)
 
         if not mensaje_ia.tool_calls:
-            print(f"\nRespuesta Final:\n{mensaje_ia.content}\n")
-            break
+            duracion = round(time.time() - inicio, 2)
+            logging.info(f"Respuesta completada en {duracion}s ({paso - 1} herramientas usadas)")
+            return {
+                "respuesta": mensaje_ia.content,
+                "pasos": traza_pasos,
+                "tiempo_segundos": duracion
+            }
 
         for tool_call in mensaje_ia.tool_calls:
             nombre_funcion = tool_call.function.name
             argumentos = json.loads(tool_call.function.arguments)
 
-            print(f"[Paso {paso}] El agente decidió llamar a: {nombre_funcion}({argumentos})")
-            paso += 1
-
             funcion = herramientas_disponibles[nombre_funcion]
             resultado_funcion = funcion(**argumentos)
 
-            print(f"   -> Resultado devuelto al agente: {resultado_funcion[:150]}...")
+            traza_pasos.append({
+                "paso": paso,
+                "herramienta": nombre_funcion,
+                "argumentos": argumentos,
+                "resumen_resultado": resultado_funcion[:150]
+            })
+            paso += 1
 
             mensajes.append({
                 "role": "tool",
@@ -178,10 +219,18 @@ def ejecutar_agente(pregunta_usuario: str, mensajes: list):
                 "content": resultado_funcion
             })
 
+    duracion = round(time.time() - inicio, 2)
+    logging.warning(f"Límite de {max_pasos} pasos alcanzado para: {pregunta_usuario}")
+    return {
+        "respuesta": f"No pude completar el análisis dentro del límite de {max_pasos} pasos operativos. Intenta reformular la consulta.",
+        "pasos": traza_pasos,
+        "tiempo_segundos": duracion
+    }
+
 
 if __name__ == "__main__":
     historial = iniciar_historial()
-    print("Agente SQL listo. Comandos: 'limpiar' para reiniciar memoria | 'salir' para terminar.\n")
+    print("Agente SQL Blindado listo. Comandos: 'limpiar' | 'salir'\n")
 
     while True:
         pregunta = input("Tú: ")
@@ -192,4 +241,10 @@ if __name__ == "__main__":
             print("Memoria reiniciada.\n")
             continue
 
-        ejecutar_agente(pregunta, historial)
+        resultado = ejecutar_agente(pregunta, historial)
+
+        print("-" * 50)
+        for p in resultado["pasos"]:
+            print(f"[Paso {p['paso']}] {p['herramienta']}({p['argumentos']})")
+        print(f"\nRespuesta ({resultado['tiempo_segundos']}s):\n{resultado['respuesta']}\n")
+        print("-" * 50)
