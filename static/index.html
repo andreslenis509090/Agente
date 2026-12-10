@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agente Analista SQL</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0f172a;
+      color: #e2e8f0;
+    }
+    .app-layout {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 960px;
+      margin: 0 auto;
+      background-color: #1e293b;
+      border-left: 1px solid #334155;
+      border-right: 1px solid #334155;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      background-color: #0f172a;
+      border-bottom: 1px solid #334155;
+    }
+    .topbar h1 { font-size: 1.05rem; font-weight: 600; color: #f8fafc; }
+    .session-tag { font-size: 0.75rem; color: #94a3b8; font-family: monospace; }
+    .btn-limpiar {
+      background-color: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #475569;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-limpiar:hover { background-color: #334155; color: #f8fafc; }
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .mensaje-fila { display: flex; width: 100%; }
+    .fila-usuario { justify-content: flex-end; }
+    .fila-agente { justify-content: flex-start; }
+    .burbuja {
+      max-width: 82%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      line-height: 1.55;
+      font-size: 0.95rem;
+    }
+    .burbuja.usuario {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-bottom-right-radius: 3px;
+    }
+    .burbuja.agente {
+      background-color: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-bottom-left-radius: 3px;
+    }
+    .markdown-body p { margin-bottom: 10px; }
+    .markdown-body p:last-child { margin-bottom: 0; }
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 0.88rem;
+    }
+    .markdown-body th, .markdown-body td {
+      border: 1px solid #334155;
+      padding: 8px 10px;
+      text-align: left;
+    }
+    .markdown-body th { background-color: #1e293b; color: #38bdf8; }
+    .markdown-body code {
+      background-color: #1e293b;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+    }
+    .archivos-container { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .grafico-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background-color: #1e293b;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+    .grafico-img { width: 100%; border-radius: 6px; background-color: #ffffff; }
+    .btn-descarga {
+      display: inline-block;
+      background-color: #0284c7;
+      color: #ffffff;
+      text-decoration: none;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      width: fit-content;
+    }
+    .btn-descarga.csv { background-color: #059669; }
+    .btn-descarga:hover { opacity: 0.9; }
+    details.inspector {
+      margin-top: 12px;
+      border-top: 1px solid #1e293b;
+      padding-top: 8px;
+      font-size: 0.82rem;
+    }
+    details.inspector summary {
+      color: #94a3b8;
+      cursor: pointer;
+      user-select: none;
+    }
+    details.inspector summary:hover { color: #38bdf8; }
+    .paso-item {
+      background-color: #1e293b;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border-left: 3px solid #38bdf8;
+      margin-top: 8px;
+    }
+    .paso-codigo {
+      background-color: #0f172a;
+      color: #cbd5e1;
+      padding: 6px 8px;
+      border-radius: 4px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      margin-top: 4px;
+      white-space: pre-wrap;
+    }
+    .meta-tiempo {
+      text-align: right;
+      margin-top: 6px;
+      font-size: 0.74rem;
+      color: #64748b;
+    }
+    .input-bar {
+      display: flex;
+      gap: 10px;
+      padding: 14px 20px;
+      background-color: #0f172a;
+      border-top: 1px solid #334155;
+    }
+    .input-bar input {
+      flex: 1;
+      background-color: #1e293b;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .input-bar input:focus { border-color: #38bdf8; }
+    .input-bar button {
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 0 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .input-bar button:disabled { background-color: #334155; color: #64748b; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <header class="topbar">
+      <div>
+        <h1>Agente Analista SQL</h1>
+        <span class="session-tag" id="session-label"></span>
+      </div>
+      <button type="button" class="btn-limpiar" id="btn-limpiar">Limpiar memoria</button>
+    </header>
+
+    <main class="chat-area" id="chat-area"></main>
+
+    <form class="input-bar" id="chat-form">
+      <input
+        type="text"
+        id="input-pregunta"
+        placeholder="Ej: Muéstrame las ventas por categoría en un gráfico de barras..."
+        autocomplete="off"
+      />
+      <button type="submit" id="btn-enviar">Enviar</button>
+    </form>
+  </div>
+
+  <script>
+    const sessionId = "web_" + Math.random().toString(36).substring(2, 8);
+    document.getElementById("session-label").textContent = "Sesión: " + sessionId;
+
+    const chatArea = document.getElementById("chat-area");
+    const chatForm = document.getElementById("chat-form");
+    const inputPregunta = document.getElementById("input-pregunta");
+    const btnEnviar = document.getElementById("btn-enviar");
+    const btnLimpiar = document.getElementById("btn-limpiar");
+
+    function agregarMensaje({ rol, texto, pasos = [], archivos = [], tiempo = null }) {
+      const fila = document.createElement("div");
+      fila.className = `mensaje-fila ${rol === "usuario" ? "fila-usuario" : "fila-agente"}`;
+
+      const burbuja = document.createElement("div");
+      burbuja.className = `burbuja ${rol}`;
+
+      if (rol === "usuario") {
+        const p = document.createElement("p");
+        p.textContent = texto;
+        burbuja.appendChild(p);
+      } else {
+        const mdDiv = document.createElement("div");
+        mdDiv.className = "markdown-body";
+        mdDiv.innerHTML = marked.parse(texto || "");
+        burbuja.appendChild(mdDiv);
+
+        if (archivos.length > 0) {
+          const contArchivos = document.createElement("div");
+          contArchivos.className = "archivos-container";
+
+          archivos.forEach((ruta) => {
+            const nombre = ruta.split("/").pop();
+            if (ruta.toLowerCase().endsWith(".png")) {
+              const wrap = document.createElement("div");
+              wrap.className = "grafico-wrapper";
+              wrap.innerHTML = `
+                <img src="${ruta}" alt="${nombre}" class="grafico-img" />
+                <a href="${ruta}" download="${nombre}" target="_blank" class="btn-descarga">Descargar ${nombre}</a>
+              `;
+              contArchivos.appendChild(wrap);
+            } else {
+              const link = document.createElement("a");
+              link.href = ruta;
+              link.download = nombre;
+              link.target = "_blank";
+              link.className = "btn-descarga csv";
+              link.textContent = `Descargar reporte: ${nombre}`;
+              contArchivos.appendChild(link);
+            }
+          });
+          burbuja.appendChild(contArchivos);
+        }
+
+        if (pasos.length > 0) {
+          const details = document.createElement("details");
+          details.className = "inspector";
+          const summary = document.createElement("summary");
+          summary.textContent = `Ver razonamiento (${pasos.length} ${pasos.length === 1 ? "herramienta" : "herramientas"})`;
+          details.appendChild(summary);
+
+          pasos.forEach((p) => {
+            const item = document.createElement("div");
+            item.className = "paso-item";
+            const codigo = p.argumentos?.consulta
+              ? p.argumentos.consulta
+              : Object.keys(p.argumentos || {}).length > 0
+                ? JSON.stringify(p.argumentos, null, 2)
+                : "";
+
+            item.innerHTML = `
+              <div><strong>Paso ${p.paso}:</strong> ${p.herramienta}</div>
+              ${codigo ? `<pre class="paso-codigo">${codigo}</pre>` : ""}
+            `;
+            details.appendChild(item);
+          });
+          burbuja.appendChild(details);
+        }
+
+        if (tiempo !== null) {
+          const meta = document.createElement("div");
+          meta.className = "meta-tiempo";
+          meta.textContent = `${tiempo}s`;
+          burbuja.appendChild(meta);
+        }
+      }
+
+      fila.appendChild(burbuja);
+      chatArea.appendChild(fila);
+      chatArea.scrollTop = chatArea.scrollHeight;
+      return fila;
+    }
+
+    agregarMensaje({
+      rol: "agente",
+      texto: "Hola. Soy tu analista autónomo conectado a PostgreSQL. Pídeme consultas de negocio, reportes en CSV o gráficos de barras y líneas."
+    });
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pregunta = inputPregunta.value.trim();
+      if (!pregunta) return;
+
+      inputPregunta.value = "";
+      inputPregunta.disabled = true;
+      btnEnviar.disabled = true;
+
+      agregarMensaje({ rol: "usuario", texto: pregunta });
+      const filaCargando = agregarMensaje({
+        rol: "agente",
+        texto: "_Consultando esquema, ejecutando SQL y analizando..._"
+      });
+
+      try {
+        const resp = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, pregunta })
+        });
+
+        const data = await resp.json();
+        filaCargando.remove();
+
+        if (!resp.ok) {
+          throw new Error(data.detail || "Error en el servidor");
+        }
+
+        agregarMensaje({
+          rol: "agente",
+          texto: data.respuesta,
+          pasos: data.pasos,
+          archivos: data.archivos_generados,
+          tiempo: data.tiempo_segundos
+        });
+      } catch (err) {
+        filaCargando.remove();
+        agregarMensaje({
+          rol: "agente",
+          texto: `Error al procesar la solicitud: ${err.message}`
+        });
+      } finally {
+        inputPregunta.disabled = false;
+        btnEnviar.disabled = false;
+        inputPregunta.focus();
+      }
+    });
+
+    btnLimpiar.addEventListener("click", async () => {
+      await fetch(`/limpiar/${sessionId}`, { method: "POST" });
+      chatArea.innerHTML = "";
+      agregarMensaje({
+        rol: "agente",
+        texto: "Memoria reiniciada. ¿Qué nueva consulta quieres analizar?"
+      });
+    });
+  </script>
+</body>
+</html>

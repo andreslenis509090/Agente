@@ -1,6 +1,7 @@
 import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from agente import iniciar_historial, ejecutar_agente
@@ -20,6 +21,7 @@ app.add_middleware(
 )
 
 os.makedirs("salidas", exist_ok=True)
+os.makedirs("static", exist_ok=True)
 app.mount("/salidas", StaticFiles(directory="salidas"), name="salidas")
 
 sesiones: dict[str, list] = {}
@@ -51,8 +53,8 @@ def extraer_archivos(pasos: list) -> list[str]:
 
 
 @app.get("/")
-def estado():
-    return {"estado": "activo", "sesiones_activas": len(sesiones)}
+def interfaz_web():
+    return FileResponse("static/index.html")
 
 
 @app.post("/chat", response_model=ConsultaResponse)
