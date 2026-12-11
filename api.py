@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from agente import iniciar_historial, ejecutar_agente
+from agente import iniciar_historial, ejecutar_agente, obtener_detalle_esquema
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CARPETA_SALIDAS = "/tmp/salidas" if os.environ.get("VERCEL") else os.path.join(BASE_DIR, "salidas")
@@ -15,7 +15,7 @@ os.makedirs(CARPETA_SALIDAS, exist_ok=True)
 app = FastAPI(
     title="Agente Analista SQL API",
     description="API REST para consultar PostgreSQL en lenguaje natural, exportar CSV y generar gráficos.",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 app.add_middleware(
@@ -42,23 +42,17 @@ class ConsultaResponse(BaseModel):
     pasos: list
     tiempo_segundos: float
     archivos_generados: list[str]
-
-
-def extraer_archivos(pasos: list) -> list[str]:
-    archivos = []
-    for p in pasos:
-        if p["herramienta"] in ("exportar_csv", "generar_grafico"):
-            nombre = p["argumentos"].get("nombre_archivo", "")
-            if nombre:
-                extension = ".csv" if p["herramienta"] == "exportar_csv" else ".png"
-                nombre_limpio = os.path.basename(nombre).replace(extension, "") + extension
-                archivos.append(f"/salidas/{nombre_limpio}")
-    return archivos
+    artefactos: list[dict] = []
 
 
 @app.get("/")
 def interfaz_web():
     return FileResponse(os.path.join(CARPETA_STATIC, "index.html"))
+
+
+@app.get("/esquema")
+def esquema_bd():
+    return obtener_detalle_esquema()
 
 
 @app.post("/chat", response_model=ConsultaResponse)
@@ -68,14 +62,16 @@ def chatear(req: ConsultaRequest):
 
     try:
         resultado = ejecutar_agente(req.pregunta, sesiones[req.session_id])
-        archivos = extraer_archivos(resultado["pasos"])
+        artefactos = resultado.get("artefactos", [])
+        archivos = [a["url"] for a in artefactos]
 
         return ConsultaResponse(
             session_id=req.session_id,
             respuesta=resultado["respuesta"],
             pasos=resultado["pasos"],
             tiempo_segundos=resultado["tiempo_segundos"],
-            archivos_generados=archivos
+            archivos_generados=archivos,
+            artefactos=artefactos
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
