@@ -12,26 +12,30 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+#lectura .env
 load_dotenv()
 
 os.makedirs("salidas", exist_ok=True)
 
-logging.basicConfig(
+#auditoria.log
+logging.basicConfig( 
     filename="auditoria.log",
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
     encoding="utf-8"
 )
 
-client = OpenAI(
+#apikey
+client = OpenAI( 
     api_key=os.getenv("OPENROUTER_API_KEY"),
     base_url="https://openrouter.ai/api/v1"
 )
 
-MODELO = "openrouter/free"
+#modelo
+MODELO = "openrouter/free" 
 
-
-def conectar_bd():
+#postgresql 
+def conectar_bd(): 
     return psycopg2.connect(
         host=os.getenv("DB_HOST"),
         port=int(os.getenv("DB_PORT", 6543)),
@@ -41,18 +45,19 @@ def conectar_bd():
     )
 
 
+#db tools
 def _consultar_bd(consulta: str) -> tuple[bool, list | str]:
     consulta_limpia = consulta.strip().upper()
     palabras_prohibidas = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "GRANT", "REVOKE"]
 
     if not consulta_limpia.startswith("SELECT"):
         logging.warning(f"Bloqueo de seguridad (no SELECT): {consulta}")
-        return False, "Error de seguridad: Solo se permiten consultas SELECT."
+        return False, "Solo se permiten consultas SELECT."
 
     for palabra in palabras_prohibidas:
         if f" {palabra} " in f" {consulta_limpia} ":
             logging.warning(f"Bloqueo de seguridad (palabra '{palabra}'): {consulta}")
-            return False, f"Error de seguridad: La palabra clave '{palabra}' está prohibida."
+            return False, f"La palabra clave '{palabra}' está prohibida."
 
     try:
         logging.info(f"Ejecutando SQL: {consulta}")
@@ -72,7 +77,7 @@ def _consultar_bd(consulta: str) -> tuple[bool, list | str]:
         logging.error(f"Error SQL: {str(e)} | Consulta: {consulta}")
         return False, f"Error al ejecutar SQL: {str(e)}. Revisa los nombres de tablas/columnas y corrige la consulta."
 
-
+#query info
 def obtener_esquema() -> str:
     try:
         conn = conectar_bd()
@@ -154,26 +159,96 @@ def generar_grafico(
         valores_x = [str(fila[columna_x]) for fila in datos]
         valores_y = [float(fila[columna_y]) for fila in datos]
 
-        plt.figure(figsize=(10, 5))
-        if tipo_grafico.lower() == "line":
-            plt.plot(valores_x, valores_y, marker="o", linewidth=2, color="#2563eb")
-        else:
-            plt.bar(valores_x, valores_y, color="#2563eb")
+        # Paleta oscura estilo ChatGPT / Gemini para integrar con la UI
+        bg_fig = "#171717"
+        bg_ax = "#1e1e1e"
+        color_principal = "#10a37f"
+        texto_primario = "#ececec"
+        texto_secundario = "#a3a3a3"
+        color_grilla = "#333333"
 
-        plt.title(titulo, fontsize=13, fontweight="bold")
-        plt.xlabel(columna_x)
-        plt.ylabel(columna_y)
-        plt.xticks(rotation=25, ha="right")
-        plt.grid(axis="y", linestyle="--", alpha=0.5)
+        fig, ax = plt.subplots(figsize=(9.5, 5), facecolor=bg_fig)
+        ax.set_facecolor(bg_ax)
+
+        max_val = max(valores_y) if valores_y else 1
+        ax.set_ylim(0, max_val * 1.18)
+
+        if tipo_grafico.lower() == "line":
+            ax.plot(
+                valores_x,
+                valores_y,
+                marker="o",
+                markersize=7,
+                linewidth=2.5,
+                color=color_principal,
+                markerfacecolor="#ffffff",
+                markeredgewidth=2
+            )
+            ax.fill_between(valores_x, valores_y, color=color_principal, alpha=0.14)
+            for x, y in zip(valores_x, valores_y):
+                etiqueta = f"{y:,.0f}" if y.is_integer() else f"{y:,.2f}"
+                ax.annotate(
+                    etiqueta,
+                    (x, y),
+                    textcoords="offset points",
+                    xytext=(0, 9),
+                    ha="center",
+                    fontsize=9.5,
+                    fontweight="bold",
+                    color=texto_primario
+                )
+        else:
+            barras = ax.bar(
+                valores_x,
+                valores_y,
+                width=0.52,
+                color=color_principal,
+                edgecolor="#14b890",
+                linewidth=0.8,
+                zorder=3
+            )
+            for barra in barras:
+                altura = barra.get_height()
+                etiqueta = f"{altura:,.0f}" if altura.is_integer() else f"{altura:,.2f}"
+                ax.annotate(
+                    etiqueta,
+                    xy=(barra.get_x() + barra.get_width() / 2, altura),
+                    xytext=(0, 6),
+                    textcoords="offset points",
+                    ha="center",
+                    va="bottom",
+                    fontsize=10,
+                    fontweight="bold",
+                    color=texto_primario
+                )
+
+        # Limpieza visual de bordes y etiquetas
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.spines["left"].set_color(color_grilla)
+        ax.spines["bottom"].set_color(color_grilla)
+
+        ax.set_title(titulo, fontsize=13.5, fontweight="bold", color=texto_primario, pad=16, loc="left")
+        ax.set_xlabel(columna_x.replace("_", " ").capitalize(), fontsize=10, color=texto_secundario, labelpad=10)
+        ax.set_ylabel(columna_y.replace("_", " ").capitalize(), fontsize=10, color=texto_secundario, labelpad=10)
+
+        ax.tick_params(axis="x", colors=texto_primario, labelsize=9.5, rotation=20 if len(valores_x) > 4 else 0)
+        ax.tick_params(axis="y", colors=texto_secundario, labelsize=9)
+        if len(valores_x) > 4:
+            plt.setp(ax.get_xticklabels(), ha="right")
+
+        ax.yaxis.grid(True, linestyle="--", linewidth=0.7, color=color_grilla, alpha=0.8, zorder=0)
+        ax.set_axisbelow(True)
+
         plt.tight_layout()
-        plt.savefig(ruta_salida, dpi=150)
-        plt.close()
+        plt.savefig(ruta_salida, dpi=180, facecolor=fig.get_facecolor())
+        plt.close(fig)
 
         logging.info(f"Gráfico generado correctamente: {ruta_salida}")
         return f"Gráfico guardado exitosamente en '{ruta_salida}'."
 
     except Exception as e:
-        plt.close()
+        plt.close("all")
         logging.error(f"Error al generar gráfico: {str(e)}")
         return f"Error al generar el gráfico: {str(e)}"
 
