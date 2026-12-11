@@ -3,302 +3,1679 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agente Analista SQL</title>
+  <title>Agente SQL — Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #0f172a;
-      color: #e2e8f0;
+  <script>
+    if (localStorage.getItem("agente-sql-theme") === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
     }
-    .app-layout {
+  </script>
+  <style>
+    :root {
+      --bg-app: #212121;
+      --bg-sidebar: #171717;
+      --bg-surface: #2f2f2f;
+      --bg-elevated: #383838;
+      --bg-code: #141414;
+      --bg-chart-wrap: #171717;
+      --border-subtle: #333333;
+      --border-strong: #454545;
+      --border-hover: #575757;
+      --text-primary: #ececec;
+      --text-strong: #ffffff;
+      --text-secondary: #b4b4b4;
+      --text-muted: #8e8e8e;
+      --accent-primary: #e5e5e5;
+      --accent-text: #171717;
+      --accent-hover: #ffffff;
+      --accent-soft: rgba(255, 255, 255, 0.07);
+      --accent-border: rgba(255, 255, 255, 0.14);
+      --sheen-color: rgba(255, 255, 255, 0.055);
+      --success: #10a37f;
+      --success-soft: rgba(16, 163, 127, 0.14);
+      --danger: #ef4444;
+      --danger-hover-bg: rgba(239, 68, 68, 0.1);
+      --danger-hover-text: #fca5a5;
+      --danger-hover-border: rgba(239, 68, 68, 0.35);
+      --scrollbar-thumb: #3a3a3a;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.36);
+      --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.65);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #ffffff;
+      --bg-sidebar: #f7f7f8;
+      --bg-surface: #ececf0;
+      --bg-elevated: #e2e2e7;
+      --bg-code: #f4f4f6;
+      --bg-chart-wrap: #f7f7f8;
+      --border-subtle: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --border-hover: #a1a1aa;
+      --text-primary: #18181b;
+      --text-strong: #09090b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --accent-primary: #18181b;
+      --accent-text: #ffffff;
+      --accent-hover: #27272a;
+      --accent-soft: rgba(0, 0, 0, 0.05);
+      --accent-border: rgba(0, 0, 0, 0.12);
+      --sheen-color: rgba(255, 255, 255, 0.65);
+      --success: #0d9473;
+      --success-soft: rgba(16, 163, 127, 0.12);
+      --danger: #dc2626;
+      --danger-hover-bg: rgba(220, 38, 38, 0.08);
+      --danger-hover-text: #dc2626;
+      --danger-hover-border: rgba(220, 38, 38, 0.3);
+      --scrollbar-thumb: #d4d4d8;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.16);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      height: 100vh;
+      overflow: hidden;
+      transition: background-color 200ms var(--ease), color 200ms var(--ease);
+    }
+
+    svg.icon {
+      flex-shrink: 0;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 220ms var(--ease-spring), color 180ms var(--ease);
+    }
+
+    .workspace {
       display: flex;
       flex-direction: column;
       height: 100vh;
-      max-width: 960px;
-      margin: 0 auto;
-      background-color: #1e293b;
-      border-left: 1px solid #334155;
-      border-right: 1px solid #334155;
+      width: 100%;
     }
+
+    /* Topbar */
     .topbar {
+      height: 56px;
+      padding: 0 18px;
+      background-color: var(--bg-app);
+      border-bottom: 1px solid var(--border-subtle);
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      padding: 14px 20px;
-      background-color: #0f172a;
-      border-bottom: 1px solid #334155;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 20;
+      flex-shrink: 0;
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
-    .topbar h1 { font-size: 1.05rem; font-weight: 600; color: #f8fafc; }
-    .session-tag { font-size: 0.75rem; color: #94a3b8; font-family: monospace; }
-    .btn-limpiar {
-      background-color: #1e293b;
-      color: #cbd5e1;
-      border: 1px solid #475569;
-      padding: 7px 12px;
-      border-radius: 6px;
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background-color: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
-      font-size: 0.85rem;
+      transition: background-color 180ms var(--ease), color 180ms var(--ease), border-color 180ms var(--ease), transform 220ms var(--ease-spring), box-shadow 180ms var(--ease);
     }
-    .btn-limpiar:hover { background-color: #334155; color: #f8fafc; }
-    .chat-area {
+    .btn-icon:hover {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-icon:hover svg.icon {
+      transform: scale(1.1);
+    }
+    .btn-icon:active {
+      transform: scale(0.92);
+      box-shadow: none;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 250ms var(--ease-spring), border-color 200ms var(--ease), background-color 200ms var(--ease);
+    }
+    .brand:hover .brand-logo {
+      transform: rotate(-6deg) scale(1.05);
+      border-color: var(--border-hover);
+    }
+
+    .brand-info h1 {
+      font-size: 0.96rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .pill-stat {
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background-color: transparent;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 180ms var(--ease), color 180ms var(--ease), border-color 180ms var(--ease), transform 220ms var(--ease-spring);
+    }
+    .btn-ghost:hover {
+      background-color: var(--danger-hover-bg);
+      color: var(--danger-hover-text);
+      border-color: var(--danger-hover-border);
+      transform: translateY(-1px);
+    }
+    .btn-ghost:hover svg.icon {
+      transform: rotate(-10deg) scale(1.08);
+    }
+    .btn-ghost:active {
+      transform: scale(0.95);
+    }
+
+    /* Cuerpo 3 Columnas */
+    .main-grid {
+      display: flex;
       flex: 1;
-      overflow-y: auto;
-      padding: 20px;
+      min-height: 0;
+      position: relative;
+    }
+
+    .sidebar-left, .sidebar-right {
+      width: 264px;
+      background-color: var(--bg-sidebar);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      flex-shrink: 0;
+      transition: margin 240ms var(--ease), transform 240ms var(--ease), background-color 200ms var(--ease), border-color 200ms var(--ease);
+      z-index: 15;
     }
-    .mensaje-fila { display: flex; width: 100%; }
-    .fila-usuario { justify-content: flex-end; }
-    .fila-agente { justify-content: flex-start; }
-    .burbuja {
-      max-width: 82%;
+
+    .sidebar-left { border-right: 1px solid var(--border-subtle); }
+    .sidebar-right { border-left: 1px solid var(--border-subtle); }
+
+    .sidebar-left.collapsed { margin-left: -264px; }
+    .sidebar-right.collapsed { margin-right: -264px; }
+
+    .panel-section {
       padding: 14px 16px;
-      border-radius: 12px;
-      line-height: 1.55;
-      font-size: 0.95rem;
+      border-bottom: 1px solid var(--border-subtle);
     }
-    .burbuja.usuario {
-      background-color: #2563eb;
-      color: #ffffff;
-      border-bottom-right-radius: 3px;
+
+    .panel-footer {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border-subtle);
+      margin-top: auto;
     }
-    .burbuja.agente {
-      background-color: #0f172a;
-      color: #e2e8f0;
-      border: 1px solid #334155;
-      border-bottom-left-radius: 3px;
+
+    .panel-title {
+      font-size: 0.69rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-    .markdown-body p { margin-bottom: 10px; }
-    .markdown-body p:last-child { margin-bottom: 0; }
-    .markdown-body table {
+
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+    }
+
+    .panel-scroll::-webkit-scrollbar,
+    .chat-scroll::-webkit-scrollbar { width: 6px; }
+    .panel-scroll::-webkit-scrollbar-thumb,
+    .chat-scroll::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+
+    /* Botón de cambio de tema en el panel izquierdo */
+    .theme-toggle-btn {
       width: 100%;
-      border-collapse: collapse;
-      margin: 12px 0;
-      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.81rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 180ms var(--ease), border-color 180ms var(--ease), transform 220ms var(--ease-spring), box-shadow 180ms var(--ease);
     }
-    .markdown-body th, .markdown-body td {
-      border: 1px solid #334155;
-      padding: 8px 10px;
+    .theme-toggle-btn:hover {
+      background-color: var(--bg-surface);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .theme-toggle-btn:active {
+      transform: scale(0.97);
+    }
+    .theme-toggle-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .theme-switch-pill {
+      width: 34px;
+      height: 19px;
+      border-radius: 999px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
+    }
+    .theme-switch-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background-color: var(--text-primary);
+      transition: transform 220ms var(--ease-spring);
+    }
+    [data-theme="light"] .theme-switch-pill {
+      background-color: var(--accent-primary);
+      border-color: var(--accent-primary);
+    }
+    [data-theme="light"] .theme-switch-thumb {
+      background-color: var(--accent-text);
+      transform: translateX(15px);
+    }
+
+    /* Historial lateral */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .history-item {
+      width: 100%;
       text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.81rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 200ms var(--ease);
     }
-    .markdown-body th { background-color: #1e293b; color: #38bdf8; }
-    .markdown-body code {
-      background-color: #1e293b;
-      padding: 2px 5px;
-      border-radius: 4px;
-      font-size: 0.85rem;
+    .history-item:hover {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      transform: translateX(3px);
     }
-    .archivos-container { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .grafico-wrapper {
+    .history-item:active {
+      transform: translateX(1px) scale(0.98);
+    }
+    .history-item span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding: 6px 4px;
+      line-height: 1.45;
+    }
+
+    /* Capacidades en sidebar izquierdo */
+    .cap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+    }
+    .cap-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .cap-icon-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Drawer derecho de Artefactos */
+    .artifact-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      background-color: #1e293b;
-      padding: 10px;
+    }
+    .artifact-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
       border-radius: 8px;
-      border: 1px solid #334155;
+      background-color: var(--bg-app);
+      border: 1px solid var(--border-subtle);
+      transition: border-color 180ms var(--ease), transform 200ms var(--ease);
     }
-    .grafico-img { width: 100%; border-radius: 6px; background-color: #ffffff; }
-    .btn-descarga {
-      display: inline-block;
-      background-color: #0284c7;
-      color: #ffffff;
-      text-decoration: none;
-      padding: 7px 12px;
+    .artifact-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+    .artifact-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .artifact-badge {
+      width: 26px;
+      height: 26px;
       border-radius: 6px;
-      font-size: 0.84rem;
-      font-weight: 500;
-      width: fit-content;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
-    .btn-descarga.csv { background-color: #059669; }
-    .btn-descarga:hover { opacity: 0.9; }
-    details.inspector {
-      margin-top: 12px;
-      border-top: 1px solid #1e293b;
-      padding-top: 8px;
+    .artifact-badge.png {
+      background-color: var(--accent-soft);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+    }
+    .artifact-badge.csv {
+      background-color: var(--success-soft);
+      color: var(--success);
+      border: 1px solid rgba(16, 163, 127, 0.25);
+    }
+    .artifact-name {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Columna Central de Conversación */
+    .center-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background-color: var(--bg-app);
+      transition: background-color 200ms var(--ease);
+    }
+
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px 16px 20px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-container {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* Estado vacío de bienvenida */
+    .welcome-hero {
+      margin: 34px auto 10px auto;
+      text-align: center;
+      max-width: 640px;
+      animation: fadeUp 280ms var(--ease);
+    }
+    .welcome-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 14px auto;
+      border-radius: 13px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: subtleBreath 4.2s ease-in-out infinite;
+    }
+
+    @keyframes subtleBreath {
+      0%, 100% {
+        transform: translateY(0);
+        border-color: var(--border-strong);
+      }
+      50% {
+        transform: translateY(-2px);
+        border-color: var(--border-hover);
+      }
+    }
+
+    .welcome-hero h2 {
+      font-size: 1.38rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      color: var(--text-primary);
+    }
+    .welcome-hero p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+
+    .starter-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 11px;
+      text-align: left;
+    }
+
+    .starter-card {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 15px 16px;
+      cursor: pointer;
+      opacity: 0;
+      animation: cardEnter 360ms var(--ease) forwards;
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease), transform 240ms var(--ease-spring), box-shadow 220ms var(--ease);
+    }
+
+    .starter-card:nth-child(1) { animation-delay: 40ms; }
+    .starter-card:nth-child(2) { animation-delay: 100ms; }
+    .starter-card:nth-child(3) { animation-delay: 160ms; }
+    .starter-card:nth-child(4) { animation-delay: 220ms; }
+
+    @keyframes cardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .starter-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        115deg,
+        transparent 25%,
+        var(--sheen-color) 50%,
+        transparent 75%
+      );
+      transform: translateX(-120%);
+      transition: transform 620ms var(--ease);
+      pointer-events: none;
+    }
+
+    .starter-card:hover {
+      background-color: var(--bg-surface);
+      border-color: var(--border-hover);
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .starter-card:hover::after {
+      transform: translateX(120%);
+    }
+
+    .starter-card:active {
+      transform: translateY(0) scale(0.975);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .starter-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      color: var(--text-secondary);
+    }
+    .starter-card:hover .starter-card-header {
+      color: var(--text-primary);
+    }
+    .starter-card:hover .starter-card-header svg.icon:first-child {
+      transform: scale(1.1);
+    }
+    .starter-card:hover .starter-card-header svg.icon:last-child {
+      animation: arrowHop 420ms var(--ease-spring) forwards;
+    }
+
+    @keyframes arrowHop {
+      0% { transform: translate(0, 0); }
+      45% { transform: translate(3px, -3px); }
+      100% { transform: translate(1.5px, -1.5px); }
+    }
+
+    .starter-card-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+    .starter-card-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      transition: color 180ms var(--ease);
+    }
+    .starter-card:hover .starter-card-desc {
+      color: var(--text-secondary);
+    }
+
+    /* Mensajes */
+    .msg-row {
+      display: flex;
+      gap: 13px;
+      align-items: flex-start;
+      animation: fadeUp 200ms var(--ease);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-row.usuario { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 31px;
+      height: 31px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .avatar.agente {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+    }
+    .avatar.usuario {
+      background-color: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-strong);
+    }
+
+    .bubble {
+      max-width: calc(100% - 44px);
+      border-radius: 16px;
+      padding: 13px 17px;
+      font-size: 0.93rem;
+      line-height: 1.62;
+    }
+    .bubble.usuario {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-top-right-radius: 4px;
+    }
+    .bubble.agente {
+      width: 100%;
+      background-color: var(--bg-sidebar);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-top-left-radius: 4px;
+    }
+
+    /* Tipografía Markdown y Tablas */
+    .markdown-body p { margin-bottom: 10px; }
+    .markdown-body p:last-child { margin-bottom: 0; }
+    .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 14px 0 8px 0;
+      color: var(--text-primary);
+    }
+    .markdown-body ul, .markdown-body ol { margin: 8px 0 12px 20px; }
+    .markdown-body li { margin-bottom: 4px; }
+    .markdown-body strong { font-weight: 600; color: var(--text-strong); }
+    .markdown-body code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      margin: 12px 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+    }
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .markdown-body th, .markdown-body td {
+      padding: 9px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .markdown-body th {
+      position: sticky;
+      top: 0;
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.77rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .markdown-body tr:last-child td { border-bottom: none; }
+    .markdown-body tbody tr:hover td { background-color: var(--accent-soft); }
+
+    /* Tarjetas de Gráficos y Descargas */
+    .artifacts-inline {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chart-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+      background-color: var(--bg-sidebar);
+    }
+    .chart-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 13px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 0.8rem;
+    }
+    .chart-filename {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 500;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .chart-actions { display: flex; align-items: center; gap: 6px; }
+    .chart-img-wrap {
+      padding: 10px;
+      background-color: var(--bg-chart-wrap);
+      display: flex;
+      justify-content: center;
+    }
+    .chart-img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      cursor: zoom-in;
+      transition: transform 200ms var(--ease);
+    }
+    .chart-img:hover { transform: scale(1.006); }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+      background-color: var(--accent-primary);
+      color: var(--accent-text);
+      width: fit-content;
+      transition: background-color 180ms var(--ease), transform 220ms var(--ease-spring), box-shadow 180ms var(--ease);
+    }
+    .btn-download:hover {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-download:hover svg.icon {
+      transform: translateY(2px);
+    }
+    .btn-download:active {
+      transform: scale(0.95);
+      box-shadow: none;
+    }
+    .btn-download.csv {
+      background-color: var(--success);
+      color: #ffffff;
+      padding: 8px 13px;
       font-size: 0.82rem;
     }
-    details.inspector summary {
-      color: #94a3b8;
-      cursor: pointer;
-      user-select: none;
+    .btn-download.csv:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 4px 14px rgba(16, 163, 127, 0.3);
     }
-    details.inspector summary:hover { color: #38bdf8; }
-    .paso-item {
-      background-color: #1e293b;
+
+    /* Inspector SQL estilo Terminal */
+    details.inspector {
+      margin-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 10px;
+    }
+    details.inspector summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 5px 9px;
+      border-radius: 6px;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 200ms var(--ease-spring);
+    }
+    details.inspector summary::-webkit-details-marker { display: none; }
+    details.inspector summary:hover {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+    }
+    details.inspector summary:active {
+      transform: scale(0.97);
+    }
+    .tools-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.71rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+    }
+    .step-card {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background-color: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--text-muted);
+      animation: fadeUp 180ms var(--ease);
+    }
+    .step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+    .step-top strong {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--text-primary);
+    }
+    .btn-copy {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: "Inter", sans-serif;
+      font-size: 0.73rem;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 5px;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease), transform 200ms var(--ease-spring);
+    }
+    .btn-copy:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn-copy:active {
+      transform: scale(0.94);
+    }
+    .step-sql {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: var(--text-primary);
+      margin-top: 7px;
       padding: 8px 10px;
       border-radius: 6px;
-      border-left: 3px solid #38bdf8;
-      margin-top: 8px;
-    }
-    .paso-codigo {
-      background-color: #0f172a;
-      color: #cbd5e1;
-      padding: 6px 8px;
-      border-radius: 4px;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border-subtle);
       overflow-x: auto;
-      font-size: 0.8rem;
-      margin-top: 4px;
       white-space: pre-wrap;
     }
-    .meta-tiempo {
-      text-align: right;
-      margin-top: 6px;
-      font-size: 0.74rem;
-      color: #64748b;
-    }
-    .input-bar {
+
+    /* Footer de respuesta */
+    .bubble-footer {
       display: flex;
-      gap: 10px;
-      padding: 14px 20px;
-      background-color: #0f172a;
-      border-top: 1px solid #334155;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+      font-size: 0.74rem;
+      color: var(--text-muted);
     }
-    .input-bar input {
-      flex: 1;
-      background-color: #1e293b;
-      border: 1px solid #475569;
-      color: #f8fafc;
-      padding: 11px 14px;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      outline: none;
+    .time-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    .input-bar input:focus { border-color: #38bdf8; }
-    .input-bar button {
-      background-color: #2563eb;
-      color: #ffffff;
-      border: none;
-      padding: 0 20px;
-      border-radius: 8px;
+
+    /* Skeleton / Typing Indicator */
+    .skeleton-wrap { display: flex; flex-direction: column; gap: 9px; padding: 4px 0; }
+    .skeleton-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--text-primary);
+      border-radius: 50%;
+      animation: spin 750ms linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .skeleton-line {
+      height: 10px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, var(--bg-surface) 25%, var(--bg-elevated) 50%, var(--bg-surface) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    /* Command Bar Flotante Inferior */
+    .composer-zone {
+      padding: 8px 20px 18px 20px;
+      background: linear-gradient(to top, var(--bg-app) 84%, transparent);
+    }
+    .composer-inner {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .chips-row {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 2px 0 9px 0;
+      scrollbar-width: none;
+    }
+    .chips-row::-webkit-scrollbar { display: none; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      font-size: 0.77rem;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background-color: var(--bg-sidebar);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
       cursor: pointer;
-      font-weight: 600;
+      transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), transform 220ms var(--ease-spring), box-shadow 180ms var(--ease);
     }
-    .input-bar button:disabled { background-color: #334155; color: #64748b; cursor: not-allowed; }
+    .chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+    }
+    .chip:hover svg.icon {
+      transform: scale(1.12);
+    }
+    .chip:active {
+      transform: translateY(0) scale(0.95);
+      box-shadow: none;
+    }
+
+    .command-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 24px;
+      padding: 6px 8px 6px 18px;
+      box-shadow: var(--shadow-md);
+      transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease), background-color 200ms var(--ease);
+    }
+    .command-bar:focus-within {
+      border-color: var(--border-hover);
+      box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md);
+    }
+    .command-bar input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.93rem;
+      outline: none;
+      padding: 7px 0;
+    }
+    .command-bar input::placeholder { color: var(--text-muted); }
+
+    .btn-send {
+      position: relative;
+      overflow: hidden;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 18px;
+      border: none;
+      background-color: var(--accent-primary);
+      color: var(--accent-text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 180ms var(--ease), transform 220ms var(--ease-spring), box-shadow 180ms var(--ease);
+    }
+    .btn-send::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+      transform: translateX(-120%);
+      transition: transform 520ms var(--ease);
+    }
+    .btn-send:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-send:hover:not(:disabled)::after {
+      transform: translateX(120%);
+    }
+    .btn-send:hover:not(:disabled) svg.icon {
+      transform: translate(2px, -2px);
+    }
+    .btn-send:active:not(:disabled) {
+      transform: scale(0.94);
+      box-shadow: none;
+    }
+    .btn-send:disabled {
+      background-color: var(--bg-elevated);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(10, 10, 10, 0.88);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ease);
+    }
+    .lightbox.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .lightbox-content {
+      position: relative;
+      max-width: 92vw;
+      max-height: 90vh;
+      transform: scale(0.96);
+      transition: transform 180ms var(--ease);
+    }
+    .lightbox.open .lightbox-content { transform: scale(1); }
+    .lightbox-content img {
+      max-width: 100%;
+      max-height: 85vh;
+      border-radius: 10px;
+      background: var(--bg-chart-wrap);
+      box-shadow: var(--shadow-lg);
+      display: block;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: -14px;
+      right: -14px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-sidebar);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 160ms var(--ease), transform 220ms var(--ease-spring);
+    }
+    .lightbox-close:hover {
+      background-color: var(--bg-surface);
+      transform: rotate(90deg) scale(1.08);
+    }
+    .lightbox-close:active {
+      transform: rotate(90deg) scale(0.92);
+    }
+
+    @media (max-width: 980px) {
+      .sidebar-left, .sidebar-right {
+        position: fixed;
+        top: 56px;
+        bottom: 0;
+        box-shadow: var(--shadow-lg);
+      }
+      .sidebar-left { left: 0; }
+      .sidebar-right { right: 0; }
+      .starter-grid { grid-template-columns: 1fr; }
+      .pill-stat { display: none; }
+    }
   </style>
 </head>
 <body>
-  <div class="app-layout">
+  <div class="workspace">
+    <!-- Barra Superior -->
     <header class="topbar">
-      <div>
-        <h1>Agente Analista SQL</h1>
-        <span class="session-tag" id="session-label"></span>
+      <div class="topbar-left">
+        <button type="button" class="btn-icon" id="toggle-left" title="Alternar panel izquierdo">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <div class="brand">
+          <div class="brand-logo">
+            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          </div>
+          <div class="brand-info">
+            <h1>Agente SQL</h1>
+          </div>
+        </div>
       </div>
-      <button type="button" class="btn-limpiar" id="btn-limpiar">Limpiar memoria</button>
+
+      <div class="topbar-right">
+        <span class="pill-stat" id="query-counter">0 consultas</span>
+
+        <button type="button" class="btn-ghost" id="btn-limpiar">
+          <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          <span>Limpiar memoria</span>
+        </button>
+
+        <button type="button" class="btn-icon" id="toggle-right" title="Alternar panel de artefactos">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </button>
+      </div>
     </header>
 
-    <main class="chat-area" id="chat-area"></main>
+    <!-- Grid Principal -->
+    <div class="main-grid">
+      <!-- Panel Lateral Izquierdo (cerrado al iniciar) -->
+      <aside class="sidebar-left collapsed" id="sidebar-left">
+        <div class="panel-section">
+          <div class="panel-title">Capacidades del Motor</div>
+          <div class="cap-list">
+            <div class="cap-row">
+              <span class="cap-icon-box">
+                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </span>
+              <span>Consultas SELECT blindadas</span>
+            </div>
+            <div class="cap-row">
+              <span class="cap-icon-box">
+                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </span>
+              <span>Gráficos Matplotlib PNG</span>
+            </div>
+            <div class="cap-row">
+              <span class="cap-icon-box">
+                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              </span>
+              <span>Exportación de tablas CSV</span>
+            </div>
+          </div>
+        </div>
 
-    <form class="input-bar" id="chat-form">
-      <input
-        type="text"
-        id="input-pregunta"
-        placeholder="Ej: Muéstrame las ventas por categoría en un gráfico de barras..."
-        autocomplete="off"
-      />
-      <button type="submit" id="btn-enviar">Enviar</button>
-    </form>
+        <div class="panel-scroll">
+          <div class="panel-title">Consultas de la Sesión</div>
+          <div class="history-list" id="history-list">
+            <p class="empty-note">Aún no has enviado consultas. Tus preguntas aparecerán aquí para navegar rápido.</p>
+          </div>
+        </div>
+
+        <!-- Selector de Apariencia / Modo Claro -->
+        <div class="panel-footer">
+          <div class="panel-title">Apariencia</div>
+          <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-pressed="false">
+            <span class="theme-toggle-left" id="theme-toggle-label">
+              <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+              <span>Modo claro</span>
+            </span>
+            <span class="theme-switch-pill" aria-hidden="true">
+              <span class="theme-switch-thumb"></span>
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Área Central -->
+      <section class="center-stage">
+        <div class="chat-scroll" id="chat-scroll">
+          <div class="chat-container" id="chat-container"></div>
+        </div>
+
+        <div class="composer-zone">
+          <div class="composer-inner">
+            <div class="chips-row">
+              <button type="button" class="chip" data-prompt="Muéstrame el total de ventas por categoría en una tabla y hazme un gráfico de barras llamado ventas_cat.png">
+                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span>Ventas por categoría + Gráfico</span>
+              </button>
+              <button type="button" class="chip" data-prompt="¿Qué productos tienen stock bajo o en 0? Expórtalos a stock_critico.csv">
+                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span>Alerta de stock + CSV</span>
+              </button>
+              <button type="button" class="chip" data-prompt="¿Cuál es el top 5 de productos más vendidos por cantidad?">
+                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span>Top 5 más vendidos</span>
+              </button>
+              <button type="button" class="chip" data-prompt="Muéstrame la evolución de ventas por fecha en un gráfico de líneas llamado tendencia_ventas.png">
+                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                <span>Tendencia temporal</span>
+              </button>
+            </div>
+
+            <form class="command-bar" id="chat-form">
+              <input
+                type="text"
+                id="input-pregunta"
+                placeholder="Pregunta a PostgreSQL en lenguaje natural..."
+                autocomplete="off"
+              />
+              <button type="submit" class="btn-send" id="btn-enviar">
+                <span>Enviar</span>
+                <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel Lateral Derecho: Artefactos (cerrado al iniciar) -->
+      <aside class="sidebar-right collapsed" id="sidebar-right">
+        <div class="panel-scroll">
+          <div class="panel-title">
+            <span>Artefactos Generados</span>
+            <span id="artifact-count">0</span>
+          </div>
+          <div class="artifact-list" id="artifact-list">
+            <p class="empty-note">Los gráficos PNG y reportes CSV creados en esta sesión aparecerán aquí para descarga rápida.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lightbox-content" id="lightbox-content">
+      <button type="button" class="lightbox-close" id="lightbox-close" title="Cerrar (Esc)">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <img id="lightbox-img" src="" alt="Vista previa ampliada" />
+    </div>
   </div>
 
   <script>
-    const sessionId = "web_" + Math.random().toString(36).substring(2, 8);
-    document.getElementById("session-label").textContent = "Sesión: " + sessionId;
+    const ICONS = {
+      user: `<svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      bot: `<svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>`,
+      chartBar: `<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+      fileSpreadsheet: `<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`,
+      download: `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+      maximize: `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+      copy: `<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+      check: `<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>`,
+      terminal: `<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
+      clock: `<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+      arrowUpRight: `<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`,
+      sun: `<svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`,
+      moon: `<svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+    };
 
-    const chatArea = document.getElementById("chat-area");
+    const sidebarLeft = document.getElementById("sidebar-left");
+    const sidebarRight = document.getElementById("sidebar-right");
+    const btnThemeToggle = document.getElementById("btn-theme-toggle");
+    const themeToggleLabel = document.getElementById("theme-toggle-label");
+
+    function sincronizarBotonTema() {
+      const esClaro = document.documentElement.getAttribute("data-theme") === "light";
+      btnThemeToggle.setAttribute("aria-pressed", String(esClaro));
+      themeToggleLabel.innerHTML = esClaro
+        ? `${ICONS.moon}<span>Modo oscuro</span>`
+        : `${ICONS.sun}<span>Modo claro</span>`;
+    }
+
+    sincronizarBotonTema();
+
+    btnThemeToggle.addEventListener("click", () => {
+      const esClaro = document.documentElement.getAttribute("data-theme") === "light";
+      if (esClaro) {
+        document.documentElement.removeAttribute("data-theme");
+        localStorage.setItem("agente-sql-theme", "dark");
+      } else {
+        document.documentElement.setAttribute("data-theme", "light");
+        localStorage.setItem("agente-sql-theme", "light");
+      }
+      sincronizarBotonTema();
+    });
+
+    document.getElementById("toggle-left").addEventListener("click", () => {
+      sidebarLeft.classList.toggle("collapsed");
+    });
+    document.getElementById("toggle-right").addEventListener("click", () => {
+      sidebarRight.classList.toggle("collapsed");
+    });
+
+    const sessionId = "web_" + Math.random().toString(36).substring(2, 8);
+
+    let totalConsultas = 0;
+    const artefactosSesion = [];
+
+    const chatScroll = document.getElementById("chat-scroll");
+    const chatContainer = document.getElementById("chat-container");
     const chatForm = document.getElementById("chat-form");
     const inputPregunta = document.getElementById("input-pregunta");
     const btnEnviar = document.getElementById("btn-enviar");
     const btnLimpiar = document.getElementById("btn-limpiar");
+    const queryCounterEl = document.getElementById("query-counter");
+    const historyListEl = document.getElementById("history-list");
+    const artifactListEl = document.getElementById("artifact-list");
+    const artifactCountEl = document.getElementById("artifact-count");
 
-    function agregarMensaje({ rol, texto, pasos = [], archivos = [], tiempo = null }) {
-      const fila = document.createElement("div");
-      fila.className = `mensaje-fila ${rol === "usuario" ? "fila-usuario" : "fila-agente"}`;
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightbox-img");
 
-      const burbuja = document.createElement("div");
-      burbuja.className = `burbuja ${rol}`;
+    function abrirLightbox(src) {
+      lightboxImg.src = src;
+      lightbox.classList.add("open");
+    }
+    function cerrarLightbox() {
+      lightbox.classList.remove("open");
+    }
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox || e.target.closest("#lightbox-close")) cerrarLightbox();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && lightbox.classList.contains("open")) cerrarLightbox();
+    });
+
+    function copiarAlPortapapeles(texto, btn, labelOriginal) {
+      navigator.clipboard.writeText(texto);
+      btn.innerHTML = `${ICONS.check}<span>Copiado</span>`;
+      setTimeout(() => {
+        btn.innerHTML = `${ICONS.copy}<span>${labelOriginal}</span>`;
+      }, 1600);
+    }
+
+    function actualizarContadores() {
+      queryCounterEl.textContent = `${totalConsultas} ${totalConsultas === 1 ? "consulta" : "consultas"}`;
+      artifactCountEl.textContent = artefactosSesion.length;
+    }
+
+    function registrarHistorial(pregunta, msgId) {
+      if (totalConsultas === 1) historyListEl.innerHTML = "";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "history-item";
+      btn.innerHTML = `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span></span>`;
+      btn.querySelector("span").textContent = pregunta;
+      btn.addEventListener("click", () => {
+        document.getElementById(msgId)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      historyListEl.prepend(btn);
+    }
+
+    function registrarArtefacto(ruta) {
+      if (artefactosSesion.length === 0) artifactListEl.innerHTML = "";
+      const nombre = ruta.split("/").pop();
+      const esPng = ruta.toLowerCase().endsWith(".png");
+      const urlCache = esPng ? `${ruta}?t=${Date.now()}` : ruta;
+
+      artefactosSesion.unshift({ nombre, ruta: urlCache, esPng });
+      actualizarContadores();
+
+      const card = document.createElement("div");
+      card.className = "artifact-card";
+      card.innerHTML = `
+        <div class="artifact-meta">
+          <span class="artifact-badge ${esPng ? "png" : "csv"}">${esPng ? ICONS.chartBar : ICONS.fileSpreadsheet}</span>
+          <span class="artifact-name" title="${nombre}">${nombre}</span>
+        </div>
+        <a href="${urlCache}" download="${nombre}" target="_blank" class="btn-icon" title="Descargar ${nombre}" style="width:28px;height:28px;">
+          ${ICONS.download}
+        </a>
+      `;
+      artifactListEl.prepend(card);
+    }
+
+    function renderizarBienvenida() {
+      chatContainer.innerHTML = `
+        <div class="welcome-hero" id="welcome-hero">
+          <div class="welcome-icon">
+            <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          </div>
+          <h2>¿Qué quieres descubrir en tus datos hoy?</h2>
+          <p>Consulta tablas en PostgreSQL, detecta anomalías de inventario, genera visualizaciones PNG o exporta reportes listos para Excel.</p>
+          <div class="starter-grid">
+            <div class="starter-card" data-prompt="Muéstrame el total de ventas por categoría en una tabla y hazme un gráfico de barras llamado ventas_cat.png">
+              <div class="starter-card-header">
+                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                ${ICONS.arrowUpRight}
+              </div>
+              <div class="starter-card-title">Ingresos por categoría</div>
+              <div class="starter-card-desc">Tabla comparativa + gráfico de barras PNG descargable.</div>
+            </div>
+            <div class="starter-card" data-prompt="¿Qué productos tienen stock bajo o en 0? Expórtalos a stock_critico.csv">
+              <div class="starter-card-header">
+                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                ${ICONS.arrowUpRight}
+              </div>
+              <div class="starter-card-title">Auditoría de inventario</div>
+              <div class="starter-card-desc">Identifica productos agotados y exporta reporte CSV.</div>
+            </div>
+            <div class="starter-card" data-prompt="¿Cuál es el top 5 de productos más vendidos por cantidad e ingresos?">
+              <div class="starter-card-header">
+                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                ${ICONS.arrowUpRight}
+              </div>
+              <div class="starter-card-title">Ranking Top 5 productos</div>
+              <div class="starter-card-desc">Consulta agregada con JOIN entre ventas y productos.</div>
+            </div>
+            <div class="starter-card" data-prompt="Muéstrame la evolución de ventas por fecha en un gráfico de líneas llamado tendencia_ventas.png">
+              <div class="starter-card-header">
+                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                ${ICONS.arrowUpRight}
+              </div>
+              <div class="starter-card-title">Tendencia temporal</div>
+              <div class="starter-card-desc">Serie de tiempo en gráfico de líneas listo para presentar.</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll(".starter-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          inputPregunta.value = card.dataset.prompt;
+          chatForm.requestSubmit();
+        });
+      });
+    }
+
+    function envolverTablas(contenedor) {
+      contenedor.querySelectorAll("table").forEach((tabla) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "table-scroll";
+        tabla.parentNode.insertBefore(wrapper, tabla);
+        wrapper.appendChild(tabla);
+      });
+    }
+
+    function agregarMensaje({ rol, texto, pasos = [], archivos = [], tiempo = null, id = null }) {
+      document.getElementById("welcome-hero")?.remove();
+
+      const row = document.createElement("div");
+      row.className = `msg-row ${rol}`;
+      if (id) row.id = id;
+
+      const avatar = document.createElement("div");
+      avatar.className = `avatar ${rol}`;
+      avatar.innerHTML = rol === "usuario" ? ICONS.user : ICONS.bot;
+
+      const bubble = document.createElement("div");
+      bubble.className = `bubble ${rol}`;
 
       if (rol === "usuario") {
-        const p = document.createElement("p");
-        p.textContent = texto;
-        burbuja.appendChild(p);
+        bubble.textContent = texto;
       } else {
-        const mdDiv = document.createElement("div");
-        mdDiv.className = "markdown-body";
-        mdDiv.innerHTML = marked.parse(texto || "");
-        burbuja.appendChild(mdDiv);
+        const md = document.createElement("div");
+        md.className = "markdown-body";
+        md.innerHTML = marked.parse(texto || "");
+        envolverTablas(md);
+        bubble.appendChild(md);
 
         if (archivos.length > 0) {
-          const contArchivos = document.createElement("div");
-          contArchivos.className = "archivos-container";
+          const cont = document.createElement("div");
+          cont.className = "artifacts-inline";
 
           archivos.forEach((ruta) => {
+            registrarArtefacto(ruta);
             const nombre = ruta.split("/").pop();
-            if (ruta.toLowerCase().endsWith(".png")) {
-              const wrap = document.createElement("div");
-              wrap.className = "grafico-wrapper";
-              wrap.innerHTML = `
-                <img src="${ruta}" alt="${nombre}" class="grafico-img" />
-                <a href="${ruta}" download="${nombre}" target="_blank" class="btn-descarga">Descargar ${nombre}</a>
+            const esPng = ruta.toLowerCase().endsWith(".png");
+
+            if (esPng) {
+              const srcCache = `${ruta}?t=${Date.now()}`;
+              const card = document.createElement("div");
+              card.className = "chart-card";
+              card.innerHTML = `
+                <div class="chart-card-header">
+                  <span class="chart-filename">${ICONS.chartBar}<span>${nombre}</span></span>
+                  <div class="chart-actions">
+                    <button type="button" class="btn-copy btn-zoom">${ICONS.maximize}<span>Ampliar</span></button>
+                    <a href="${srcCache}" download="${nombre}" target="_blank" class="btn-download">${ICONS.download}<span>Descargar PNG</span></a>
+                  </div>
+                </div>
+                <div class="chart-img-wrap">
+                  <img src="${srcCache}" alt="${nombre}" class="chart-img" />
+                </div>
               `;
-              contArchivos.appendChild(wrap);
+              card.querySelector(".chart-img").addEventListener("click", () => abrirLightbox(srcCache));
+              card.querySelector(".btn-zoom").addEventListener("click", () => abrirLightbox(srcCache));
+              cont.appendChild(card);
             } else {
               const link = document.createElement("a");
               link.href = ruta;
               link.download = nombre;
               link.target = "_blank";
-              link.className = "btn-descarga csv";
-              link.textContent = `Descargar reporte: ${nombre}`;
-              contArchivos.appendChild(link);
+              link.className = "btn-download csv";
+              link.innerHTML = `${ICONS.download}<span>Descargar reporte CSV: ${nombre}</span>`;
+              cont.appendChild(link);
             }
           });
-          burbuja.appendChild(contArchivos);
+          bubble.appendChild(cont);
         }
 
         if (pasos.length > 0) {
           const details = document.createElement("details");
           details.className = "inspector";
+
           const summary = document.createElement("summary");
-          summary.textContent = `Ver razonamiento (${pasos.length} ${pasos.length === 1 ? "herramienta" : "herramientas"})`;
+          summary.innerHTML = `
+            ${ICONS.terminal}
+            <span>Razonamiento y consultas SQL</span>
+            <span class="tools-badge">${pasos.length} ${pasos.length === 1 ? "paso" : "pasos"}</span>
+          `;
           details.appendChild(summary);
 
           pasos.forEach((p) => {
-            const item = document.createElement("div");
-            item.className = "paso-item";
+            const step = document.createElement("div");
+            step.className = "step-card";
             const codigo = p.argumentos?.consulta
               ? p.argumentos.consulta
               : Object.keys(p.argumentos || {}).length > 0
                 ? JSON.stringify(p.argumentos, null, 2)
                 : "";
 
-            item.innerHTML = `
-              <div><strong>Paso ${p.paso}:</strong> ${p.herramienta}</div>
-              ${codigo ? `<pre class="paso-codigo">${codigo}</pre>` : ""}
-            `;
-            details.appendChild(item);
+            const top = document.createElement("div");
+            top.className = "step-top";
+            top.innerHTML = `<span>Paso ${p.paso} • <strong>${p.herramienta}</strong></span>`;
+
+            if (codigo) {
+              const btnCopy = document.createElement("button");
+              btnCopy.type = "button";
+              btnCopy.className = "btn-copy";
+              btnCopy.innerHTML = `${ICONS.copy}<span>Copiar SQL</span>`;
+              btnCopy.addEventListener("click", () => copiarAlPortapapeles(codigo, btnCopy, "Copiar SQL"));
+              top.appendChild(btnCopy);
+            }
+
+            step.appendChild(top);
+
+            if (codigo) {
+              const pre = document.createElement("pre");
+              pre.className = "step-sql";
+              pre.textContent = codigo;
+              step.appendChild(pre);
+            }
+            details.appendChild(step);
           });
-          burbuja.appendChild(details);
+
+          bubble.appendChild(details);
         }
 
         if (tiempo !== null) {
-          const meta = document.createElement("div");
-          meta.className = "meta-tiempo";
-          meta.textContent = `${tiempo}s`;
-          burbuja.appendChild(meta);
+          const footer = document.createElement("div");
+          footer.className = "bubble-footer";
+
+          const btnCopyResp = document.createElement("button");
+          btnCopyResp.type = "button";
+          btnCopyResp.className = "btn-copy";
+          btnCopyResp.innerHTML = `${ICONS.copy}<span>Copiar respuesta</span>`;
+          btnCopyResp.addEventListener("click", () => copiarAlPortapapeles(texto, btnCopyResp, "Copiar respuesta"));
+
+          const timeLabel = document.createElement("span");
+          timeLabel.className = "time-badge";
+          timeLabel.innerHTML = `${ICONS.clock}<span>${tiempo}s</span>`;
+
+          footer.appendChild(btnCopyResp);
+          footer.appendChild(timeLabel);
+          bubble.appendChild(footer);
         }
       }
 
-      fila.appendChild(burbuja);
-      chatArea.appendChild(fila);
-      chatArea.scrollTop = chatArea.scrollHeight;
-      return fila;
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      chatContainer.appendChild(row);
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+      return row;
     }
 
-    agregarMensaje({
-      rol: "agente",
-      texto: "Hola. Soy tu analista autónomo conectado a PostgreSQL. Pídeme consultas de negocio, reportes en CSV o gráficos de barras y líneas."
+    function agregarSkeleton() {
+      document.getElementById("welcome-hero")?.remove();
+      const row = document.createElement("div");
+      row.className = "msg-row agente";
+      row.innerHTML = `
+        <div class="avatar agente">${ICONS.bot}</div>
+        <div class="bubble agente">
+          <div class="skeleton-wrap">
+            <div class="skeleton-status">
+              <div class="spinner"></div>
+              <span>Consultando esquema, ejecutando SQL y sintetizando resultados...</span>
+            </div>
+            <div class="skeleton-line" style="width: 92%;"></div>
+            <div class="skeleton-line" style="width: 74%;"></div>
+          </div>
+        </div>
+      `;
+      chatContainer.appendChild(row);
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+      return row;
+    }
+
+    renderizarBienvenida();
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        if (btnEnviar.disabled) return;
+        inputPregunta.value = chip.dataset.prompt;
+        chatForm.requestSubmit();
+      });
     });
 
     chatForm.addEventListener("submit", async (e) => {
@@ -310,11 +1687,14 @@
       inputPregunta.disabled = true;
       btnEnviar.disabled = true;
 
-      agregarMensaje({ rol: "usuario", texto: pregunta });
-      const filaCargando = agregarMensaje({
-        rol: "agente",
-        texto: "_Consultando esquema, ejecutando SQL y analizando..._"
-      });
+      totalConsultas++;
+      actualizarContadores();
+      const msgId = `msg_${totalConsultas}`;
+
+      agregarMensaje({ rol: "usuario", texto: pregunta, id: msgId });
+      registrarHistorial(pregunta, msgId);
+
+      const skeletonEl = agregarSkeleton();
 
       try {
         const resp = await fetch("/chat", {
@@ -324,11 +1704,9 @@
         });
 
         const data = await resp.json();
-        filaCargando.remove();
+        skeletonEl.remove();
 
-        if (!resp.ok) {
-          throw new Error(data.detail || "Error en el servidor");
-        }
+        if (!resp.ok) throw new Error(data.detail || "Error en el servidor");
 
         agregarMensaje({
           rol: "agente",
@@ -338,10 +1716,10 @@
           tiempo: data.tiempo_segundos
         });
       } catch (err) {
-        filaCargando.remove();
+        skeletonEl.remove();
         agregarMensaje({
           rol: "agente",
-          texto: `Error al procesar la solicitud: ${err.message}`
+          texto: `**Error de conexión:** ${err.message}`
         });
       } finally {
         inputPregunta.disabled = false;
@@ -352,11 +1730,12 @@
 
     btnLimpiar.addEventListener("click", async () => {
       await fetch(`/limpiar/${sessionId}`, { method: "POST" });
-      chatArea.innerHTML = "";
-      agregarMensaje({
-        rol: "agente",
-        texto: "Memoria reiniciada. ¿Qué nueva consulta quieres analizar?"
-      });
+      totalConsultas = 0;
+      artefactosSesion.length = 0;
+      actualizarContadores();
+      historyListEl.innerHTML = `<p class="empty-note">Aún no has enviado consultas. Tus preguntas aparecerán aquí para navegar rápido.</p>`;
+      artifactListEl.innerHTML = `<p class="empty-note">Los gráficos PNG y reportes CSV creados en esta sesión aparecerán aquí para descarga rápida.</p>`;
+      renderizarBienvenida();
     });
   </script>
 </body>
