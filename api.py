@@ -6,6 +6,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from agente import iniciar_historial, ejecutar_agente
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CARPETA_SALIDAS = "/tmp/salidas" if os.environ.get("VERCEL") else os.path.join(BASE_DIR, "salidas")
+CARPETA_STATIC = os.path.join(BASE_DIR, "static")
+
+os.makedirs(CARPETA_SALIDAS, exist_ok=True)
+
 app = FastAPI(
     title="Agente Analista SQL API",
     description="API REST para consultar PostgreSQL en lenguaje natural, exportar CSV y generar gráficos.",
@@ -20,9 +26,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-os.makedirs("salidas", exist_ok=True)
-os.makedirs("static", exist_ok=True)
-app.mount("/salidas", StaticFiles(directory="salidas"), name="salidas")
+app.mount("/salidas", StaticFiles(directory=CARPETA_SALIDAS), name="salidas")
 
 sesiones: dict[str, list] = {}
 
@@ -54,7 +58,7 @@ def extraer_archivos(pasos: list) -> list[str]:
 
 @app.get("/")
 def interfaz_web():
-    return FileResponse("static/index.html")
+    return FileResponse(os.path.join(CARPETA_STATIC, "index.html"))
 
 
 @app.post("/chat", response_model=ConsultaResponse)

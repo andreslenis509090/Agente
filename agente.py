@@ -12,30 +12,31 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-#lectura .env
 load_dotenv()
 
-os.makedirs("salidas", exist_ok=True)
+EN_VERCEL = bool(os.environ.get("VERCEL"))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CARPETA_SALIDAS = "/tmp/salidas" if EN_VERCEL else os.path.join(BASE_DIR, "salidas")
+RUTA_LOG = "/tmp/auditoria.log" if EN_VERCEL else os.path.join(BASE_DIR, "auditoria.log")
 
-#auditoria.log
-logging.basicConfig( 
-    filename="auditoria.log",
+os.makedirs(CARPETA_SALIDAS, exist_ok=True)
+
+logging.basicConfig(
+    filename=RUTA_LOG,
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
     encoding="utf-8"
 )
 
-#apikey
-client = OpenAI( 
+client = OpenAI(
     api_key=os.getenv("OPENROUTER_API_KEY"),
     base_url="https://openrouter.ai/api/v1"
 )
 
-#modelo
-MODELO = "openrouter/free" 
+MODELO = "openrouter/free"
 
-#postgresql 
-def conectar_bd(): 
+
+def conectar_bd():
     return psycopg2.connect(
         host=os.getenv("DB_HOST"),
         port=int(os.getenv("DB_PORT", 6543)),
@@ -45,7 +46,6 @@ def conectar_bd():
     )
 
 
-#db tools
 def _consultar_bd(consulta: str) -> tuple[bool, list | str]:
     consulta_limpia = consulta.strip().upper()
     palabras_prohibidas = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "GRANT", "REVOKE"]
@@ -77,7 +77,7 @@ def _consultar_bd(consulta: str) -> tuple[bool, list | str]:
         logging.error(f"Error SQL: {str(e)} | Consulta: {consulta}")
         return False, f"Error al ejecutar SQL: {str(e)}. Revisa los nombres de tablas/columnas y corrige la consulta."
 
-#query info
+
 def obtener_esquema() -> str:
     try:
         conn = conectar_bd()
@@ -120,7 +120,7 @@ def exportar_csv(consulta: str, nombre_archivo: str) -> str:
         return datos
 
     nombre_limpio = os.path.basename(nombre_archivo).replace(".csv", "")
-    ruta_salida = os.path.join("salidas", f"{nombre_limpio}.csv")
+    ruta_salida = os.path.join(CARPETA_SALIDAS, f"{nombre_limpio}.csv")
 
     try:
         columnas = list(datos[0].keys())
@@ -153,13 +153,12 @@ def generar_grafico(
         return f"Error: Las columnas '{columna_x}' o '{columna_y}' no existen en el resultado. Columnas disponibles: {list(datos[0].keys())}"
 
     nombre_limpio = os.path.basename(nombre_archivo).replace(".png", "")
-    ruta_salida = os.path.join("salidas", f"{nombre_limpio}.png")
+    ruta_salida = os.path.join(CARPETA_SALIDAS, f"{nombre_limpio}.png")
 
     try:
         valores_x = [str(fila[columna_x]) for fila in datos]
         valores_y = [float(fila[columna_y]) for fila in datos]
 
-        # Paleta oscura estilo ChatGPT / Gemini para integrar con la UI
         bg_fig = "#171717"
         bg_ax = "#1e1e1e"
         color_principal = "#10a37f"
@@ -222,7 +221,6 @@ def generar_grafico(
                     color=texto_primario
                 )
 
-        # Limpieza visual de bordes y etiquetas
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
         ax.spines["left"].set_color(color_grilla)
